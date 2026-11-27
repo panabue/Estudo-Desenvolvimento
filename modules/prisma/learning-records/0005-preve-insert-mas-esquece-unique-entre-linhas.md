@@ -7,3 +7,5 @@ Acertou 4 de 5 previsões: NULL quando a coluna é omitida, erro 23502 quando fa
 O terreno está pronto para ensinar a restrição CHECK (CPF **ou** CNPJ): o aluno enxergou o problema por conta própria.
 
 **Evidência:** `exercises/0002-o-que-o-banco-faz-com-o-insert/previsoes.sql` (2026-11-13).
+
+**Atualização (prática local, 2026-11-13):** rodou o playground sem ajuda e reproduziu os dois erros com o client do Prisma (`23502` ao omitir `date`, `23505` com um segundo evento da mesma `company`). Ou seja, ligou o código do seu `index.ts` às regras vistas no simulador. Previu `id 2` na segunda execução, mas justificou com "o primeiro foi 1", sem mencionar que o `deleteAll` não reinicia a sequência. Vale conferir isso numa pergunta de aquecimento.

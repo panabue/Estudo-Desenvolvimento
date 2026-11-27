@@ -22,14 +22,22 @@ async function main() {
   });
   console.log("Criado:", event);
 
-  const event2 = await db.orm.public.Event.create({
-    name: "Dev day",
-    date: new Date("2026-12-05T19:00:00-03:00"),
-    theme: "Web",
-    minutes: 90,
-    company: "Acme",
-  });
-  console.log("Criado:", event2);
+  try {
+    const event2 = await db.orm.public.Event.create({
+      name: "Dev day",
+      date: new Date("2026-12-05T19:00:00-03:00"),
+      theme: "Web",
+      minutes: 90,
+      company: "Acme",
+    });
+    console.log("Criado:", event2);
+  } catch (error) {
+    if ((error as { sqlState?: string }).sqlState === "23505") {
+      console.log("Essa empresa já tem um evento.");
+    } else {
+      throw error;
+    }
+  }
 
   await db.close();
 }
