@@ -40,6 +40,14 @@
   <dd>Código de 5 caracteres que identifica um erro do PostgreSQL, como <code>23505</code>. No Prisma 8: <code>error.sqlState</code>. <a href="https://www.postgresql.org/docs/current/errcodes-appendix.html">[PG]</a> <span class="seen">Lição 2</span></dd>
   <dt>Sequência <span class="muted">(sequence)</span></dt>
   <dd>Gerador de números que alimenta o <code>autoincrement()</code>. Valores consumidos nunca voltam, por isso o <code>id</code> pode ter buracos. <a href="https://www.postgresql.org/docs/current/functions-sequence.html">[PG]</a> <span class="seen">Lição 2</span></dd>
+  <dt>Chave estrangeira <span class="muted">(foreign key)</span></dt>
+  <dd>Coluna que guarda a chave primária de uma linha de outra tabela, como <code>Event.companyId</code>. O banco confere se o valor existe lá. Violação: erro <code>23503</code>. <a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK">[PG]</a> <span class="seen">Lição 3</span></dd>
+  <dt>Relação 1-N <span class="muted">(one-to-many)</span></dt>
+  <dd>Uma linha de A ligada a várias de B. A chave estrangeira fica em B. <span class="seen">Lição 3</span></dd>
+  <dt>Relação 1-1 <span class="muted">(one-to-one)</span></dt>
+  <dd>Uma linha de A ligada a no máximo uma de B. É uma 1-N com <code>@unique</code> na chave estrangeira. <span class="seen">Lição 3</span></dd>
+  <dt>Migration</dt>
+  <dd>Arquivo com o SQL que leva o banco de uma versão do contrato para a próxima. <a href="https://www.prisma.io/docs/orm/migrations/generating-a-migration">[Prisma]</a> <span class="seen">Lição 3</span></dd>
 </dl>
 
 <h2>Prisma</h2>
@@ -58,6 +66,12 @@
   <dd>Gera <code>contract.json</code> e <code>contract.d.ts</code> a partir do contrato. São os tipos que o código usa. Rode a cada mudança. <a href="https://prisma.io/docs/prisma-orm/from-scratch">[Prisma]</a> <span class="seen">Lição 2</span></dd>
   <dt><code>db</code> <span class="muted">(client)</span></dt>
   <dd>Objeto criado com <code>postgres({ contract, url })</code>. As consultas ficam em <code>db.orm.public.&lt;Model&gt;</code>: <code>create</code>, <code>all</code>, <code>where(...).update</code>, <code>where(...).deleteAll</code>. <span class="seen">Lição 2</span></dd>
+  <dt>Campo de ligação <span class="muted">(relation field)</span></dt>
+  <dd>Campo com <code>@relation(fields: [...], references: [...])</code>, como <code>company Company</code>. Não vira coluna: diz ao Prisma qual chave estrangeira aponta para onde. <a href="https://www.prisma.io/docs/orm/data-modeling/relational-databases">[Prisma]</a> <span class="seen">Lição 3</span></dd>
+  <dt>Campo espelho <span class="muted">(mirror field, back-relation)</span></dt>
+  <dd>O mesmo vínculo visto do outro model, como <code>event Event?</code> ou <code>events Event[]</code>. Não vira coluna e é opcional. <span class="seen">Lição 3</span></dd>
+  <dt><code>include</code></dt>
+  <dd>Traz a linha relacionada junto, num único SQL: <code>db.orm.public.Event.include("company").all()</code>. <a href="https://www.prisma.io/docs/orm/fundamentals/relations-and-joins">[Prisma]</a> <span class="seen">Lição 3</span></dd>
 </dl>
 
 <p class="ask">Este glossário cresce a cada lição.</p>

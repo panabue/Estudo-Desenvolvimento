@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chave estrangeira</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">Prisma + PostgreSQL · Lição 3</p>
+<h1>Ligar <code>Event</code> a <code>Company</code></h1>
+<p class="lede">Hoje o seu <code>Event</code> guarda o <em>nome</em> da empresa. Vamos trocar esse texto por uma chave estrangeira: um número que aponta para uma linha de <code>Company</code> e que o banco confere a cada insert.</p>
+
+<div class="goal">
+  <strong>Sua vitória de hoje</strong>
+  Escrever uma relação 1-1 e uma 1-N no contrato, saber qual das duas a sua regra pede e prever o novo erro que a chave estrangeira traz (<code>23503</code>). Tempo: uns 15 minutos. A prática local é opcional e fica no fim.
+</div>
+
+<h2>Aquecimento</h2>
+<p class="muted">Matéria da lição 2. Responda de cabeça antes de abrir.</p>
+<details>
+  <summary>No playground, o seu script roda <code>deleteAll()</code> e depois cria um evento. Na segunda execução, o evento ganha <code>id</code> 1 ou 2? Por quê?</summary>
+  <p>Ganha o <strong>2</strong> (ou mais). O <code>deleteAll()</code> apaga as linhas, mas não mexe na <strong>sequência</strong>. Ela só anda para a frente, então o 1 já foi usado e nunca volta.<sup class="cite"><a href="https://www.postgresql.org/docs/current/functions-sequence.html">[PG]</a></sup></p>
+</details>
+<details>
+  <summary>Para prever um erro <code>23505</code>, olhar só para o insert basta?</summary>
+  <p>Não. A unicidade é uma regra <strong>entre linhas</strong>: o valor novo é comparado com todas as linhas que já estão na tabela. A regra de hoje funciona do mesmo jeito, só que compara com linhas de <em>outra</em> tabela.</p>
+</details>
+
+<h2>1. O problema do <code>company String @unique</code></h2>
+
+<p>Este é o seu <code>Event</code> de hoje. O <code>@unique</code> mostra um bom instinto: a regra "cada empresa realiza só 1 evento" virou uma restrição do banco. Mas guardar a empresa como <strong>texto</strong> traz três problemas:</p>
+
+<pre><span class="k">model</span> Event {
+  <span class="c">// ...</span>
+  company String <span class="a">@unique</span>
+}</pre>
+
+<ol>
+  <li><strong>Erro de digitação passa.</strong> <code>'Acmee'</code> é gravado sem reclamação, embora essa empresa não exista em <code>Company</code>.</li>
+  <li><strong>Dado duplicado.</strong> O nome já está em <code>Company.name</code>. Se a empresa mudar de nome, você tem que atualizar dois lugares, e um deles vai ficar para trás.</li>
+  <li><strong>Nome não identifica.</strong> Duas empresas chamadas "Acme" (com CNPJs diferentes) não conseguem ter um evento cada uma: o <code>@unique</code> barra a segunda.</li>
+</ol>
+
+<p>A solução é guardar o que identifica a empresa: a <strong>chave primária</strong> dela, o <code>id</code>.</p>
+
+<h2>2. Chave estrangeira</h2>
+
+<p>Uma <strong>chave estrangeira</strong> é uma coluna que guarda a chave primária de uma linha de outra tabela. O banco garante que o valor existe lá: um insert que aponta para um <code>id</code> inexistente é recusado.<sup class="cite"><a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK">[PG]</a></sup> Em SQL, a coluna ficaria mais ou menos assim:</p>
+
+<pre>"companyId" <span class="k">integer NOT NULL UNIQUE REFERENCES</span> "Company" ("id")</pre>
+
+<p class="muted">É o SQL equivalente, para entender a ideia. O texto exato que o Prisma gera pode ter outra forma (por exemplo, uma restrição separada no fim do <code>CREATE TABLE</code>).</p>
+
+<p>Agora a tabela tem um erro novo. Quando o valor não existe na tabela de destino, o PostgreSQL devolve o código <code>23503</code> (<em>foreign_key_violation</em>).<sup class="cite"><a href="https://www.postgresql.org/docs/current/errcodes-appendix.html">[PG]</a></sup></p>
+
+<h2>3. No contrato</h2>
+
+<p>No Prisma 8, uma relação é escrita assim:<sup class="cite"><a href="https://www.prisma.io/docs/orm/data-modeling/relational-databases">[Prisma]</a></sup></p>
+
+<pre><span class="c">// use prisma-8</span>
+
+<span class="k">model</span> Company {
+  id    Int    <span class="a">@id @default(autoincrement())</span>
+  name  String
+  ceo   String
+  state String
+  cnpj  String? <span class="a">@unique</span>
+  cpf   String? <span class="a">@unique</span>
+  event Event?                                              <span class="c">// ③ campo espelho</span>
+}
+
+<span class="k">model</span> Event {
+  id        Int      <span class="a">@id @default(autoincrement())</span>
+  name      String
+  date      DateTime
+  theme     String
+  minutes   Int
+  companyId Int      <span class="a">@unique</span>                                 <span class="c">// ① chave estrangeira</span>
+  company   Company  <span class="a">@relation(fields: [companyId], references: [id])</span> <span class="c">// ②</span>
+}</pre>
+
+<div class="table-wrap">
+<table>
+  <tr><th></th><th>Campo</th><th>Vira coluna?</th><th>Para que serve</th></tr>
+  <tr><td>①</td><td><code>companyId Int</code></td><td><strong>Sim</strong></td><td>A chave estrangeira. Guarda o <code>id</code> da empresa.</td></tr>
+  <tr><td>②</td><td><code>company Company @relation(...)</code></td><td>Não</td><td><strong>Campo de ligação.</strong> Diz ao Prisma: "<code>companyId</code> (<code>fields</code>) aponta para <code>Company.id</code> (<code>references</code>)". É ele que cria a restrição no banco e que permite ler a empresa junto com o evento.</td></tr>
+  <tr><td>③</td><td><code>event Event?</code></td><td>Não</td><td><strong>Campo espelho.</strong> O mesmo vínculo visto do outro lado. É opcional: serve para ler o evento a partir da empresa.</td></tr>
+</table>
+</div>
+
+<p>Pense em TypeScript: <code>companyId</code> é o dado que vai para o banco, como um <code>number</code>. <code>company</code> é como um campo <code>company?: Company</code> que só vem preenchido quando você pede.</p>
+
+<h3>1-1 ou 1-N? Depende de um <code>@unique</code></h3>
+
+<p>Sem o <code>@unique</code>, vários eventos podem guardar o mesmo <code>companyId</code>: é uma relação <strong>1-N</strong> (uma empresa, N eventos). Com o <code>@unique</code>, cada <code>companyId</code> aparece no máximo uma vez: <strong>1-1</strong>. Essa é toda a diferença no banco.<sup class="cite"><a href="https://www.prisma.io/docs/orm/data-modeling/relational-databases">[Prisma]</a></sup></p>
+
+<div class="table-wrap">
+<table>
+  <tr><th>Regra</th><th>Chave estrangeira em <code>Event</code></th><th>Campo espelho em <code>Company</code></th></tr>
+  <tr><td>Cada empresa realiza <strong>só 1</strong> evento (1-1)</td><td><code>companyId Int @unique</code></td><td><code>event Event?</code></td></tr>
+  <tr><td>Uma empresa realiza <strong>vários</strong> eventos (1-N)</td><td><code>companyId Int</code></td><td><code>events Event[]</code></td></tr>
+</table>
+</div>
+
+<div class="note">
+  <p><strong>A chave estrangeira fica sempre do lado "N"</strong> (ou, no 1-1, do lado dependente: o evento depende da empresa). Uma coluna guarda um único valor, então não dá para guardar "vários ids de eventos" dentro de <code>Company</code>. Por isso <code>events Event[]</code> não vira coluna nenhuma.</p>
+</div>
+
+<h2>4. Experimente: a quinta regra do INSERT</h2>
+
+<p>Às quatro regras da lição 2 (default, NULL, <code>23502</code>, <code>23505</code>) soma-se mais uma: <strong>o valor da chave estrangeira precisa existir na outra tabela</strong>, senão o insert falha com <code>23503</code>. Uma chave estrangeira NULL não é conferida (só é possível se o campo tiver <code>?</code>).<sup class="cite"><a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK">[PG]</a></sup></p>
+
+<p><strong>Antes de clicar, preveja</strong> o resultado de cada tentativa, nesta ordem:</p>
+<ol>
+  <li>Insira o evento com <code>companyId</code> = <code>1</code>.</li>
+  <li>Mude para <code>9</code> e insira.</li>
+  <li>Volte para <code>1</code>, troque o <code>name</code> e insira.</li>
+  <li>Use <code>3</code> e insira. Qual <code>id</code> o evento recebe?</li>
+</ol>
+
+<div class="insert-sim" data-config='{
+  "table": "Event",
+  "parents": {"Company": {"columns": ["id","name","state"], "rows": [[1,"Acme","SP"],[2,"Beta","RJ"],[3,"Acme","MG"]]}},
+  "columns": [
+    {"name":"id","type":"integer","pk":true,"serial":true},
+    {"name":"name","type":"text","sample":"Tech Day"},
+    {"name":"date","type":"timestamptz","sample":"2026-12-05 19:00-03:00"},
+    {"name":"theme","type":"text","sample":"Web"},
+    {"name":"minutes","type":"integer","sample":"90"},
+    {"name":"companyId","type":"integer","unique":true,"fk":{"table":"Company","column":"id"},"sample":"1"}
+  ]
+}'></div>
+
+<p class="muted">Repare nas duas "Acme" (ids 1 e 3). Com <code>company String @unique</code>, a segunda nunca conseguiria ter um evento. Com <code>companyId</code>, consegue.</p>
+
+<hr>
+
+<h2>Pratique: quiz</h2>
+<p class="muted">Responda sem rolar para cima. <span class="quiz-score"></span></p>
+
+<div class="quiz" data-answer="2">
+  <p class="q">1. Qual destes campos vira uma coluna na tabela <code>Event</code>?</p>
+  <ol>
+    <li><code>company Company @relation(...)</code></li>
+    <li><code>companyId Int @unique</code></li>
+    <li><code>event Event?</code> em <code>Company</code></li>
+    <li>nenhum deles vira coluna</li>
+  </ol>
+  <div class="explain">Só a chave estrangeira <code>companyId</code> guarda um valor. O campo de ligação e o campo espelho existem para o Prisma entender e navegar a relação.</div>
+</div>
+
+<div class="quiz" data-answer="4">
+  <p class="q">2. A tabela <code>Company</code> tem os ids 1, 2 e 3. Um insert em <code>Event</code> com <code>companyId</code> = 7…</p>
+  <ol>
+    <li>grava o evento sem problemas</li>
+    <li>cria a empresa 7 sozinho</li>
+    <li>falha com o erro 23505</li>
+    <li>falha com o erro 23503</li>
+  </ol>
+  <div class="explain">Não existe empresa 7, então é uma violação de chave estrangeira: <code>23503</code>. O banco nunca cria a linha que falta.</div>
+</div>
+
+<div class="quiz" data-answer="1">
+  <p class="q">3. A regra muda: uma empresa pode realizar vários eventos. O que sai do contrato?</p>
+  <ol>
+    <li>o <code>@unique</code> do <code>companyId</code></li>
+    <li>o <code>@relation</code> do <code>company</code></li>
+    <li>o próprio campo <code>companyId</code></li>
+    <li>o <code>@id</code> de <code>Event</code></li>
+  </ol>
+  <div class="explain">O <code>@unique</code> é o que limita a um evento por empresa. Sem ele a relação vira 1-N, e o espelho passa de <code>event Event?</code> para <code>events Event[]</code>.</div>
+</div>
+
+<div class="quiz" data-answer="3">
+  <p class="q">4. Num app com <code>Company</code> e <code>Event</code> 1-N, em qual tabela fica a chave estrangeira?</p>
+  <ol>
+    <li>em <code>Company</code>, uma lista de ids</li>
+    <li>numa nova tabela só de junção</li>
+    <li>em <code>Event</code>, um id por linha</li>
+    <li>nas duas tabelas ao mesmo tempo</li>
+  </ol>
+  <div class="explain">Cada evento tem uma empresa só, então cabe numa coluna de <code>Event</code>. A tabela de junção é para N-N (vários para vários), assunto de uma lição futura.</div>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p class="q">5. Já existe evento com <code>companyId</code> = 1 (1-1). Novo insert com <code>companyId</code> = 1 e a empresa 1 existe…</p>
+  <ol>
+    <li>grava, pois a empresa existe</li>
+    <li>falha com o erro 23505</li>
+    <li>falha com o erro 23503</li>
+    <li>substitui o evento mais antigo</li>
+  </ol>
+  <div class="explain">A chave estrangeira está satisfeita, mas o <code>@unique</code> não: o valor 1 já está em outra linha. A regra entre linhas vale para a tabela atual também, não só para a outra.</div>
+</div>
+
+<h2>Pratique: escreva a versão 1-N</h2>
+<p>Imagine que a regra do seu app mudou: <strong>uma empresa pode realizar vários eventos</strong>. Escreva os dois models de memória, sem copiar o contrato acima (pode mostrar só os campos da relação e o <code>id</code>).</p>
+
+<div class="model-check" data-rules='[
+  {"kind":"header","label":"O arquivo começa com // use prisma-8","hint":"A primeira linha não vazia precisa ser exatamente // use prisma-8."},
+  {"kind":"field","model":"Company","field":"id","type":"Int","attr":"@id","label":"Company tem um id Int com @id","hint":"id Int @id @default(autoincrement())"},
+  {"kind":"field","model":"Event","field":"companyId","type":"Int","optional":false,"noAttr":"@unique","label":"Event.companyId é Int obrigatório e NÃO é único","hint":"Sem @unique, vários eventos podem apontar para a mesma empresa."},
+  {"kind":"field","model":"Event","field":"company","type":"Company","optional":false,"label":"Event tem o campo de ligação company do tipo Company","hint":"company Company @relation(...)"},
+  {"kind":"field","model":"Event","field":"company","attr":"@relation\\(\\s*fields:\\s*\\[\\s*companyId\\s*\\]\\s*,\\s*references:\\s*\\[\\s*id\\s*\\]\\s*\\)","label":"O @relation liga companyId a id","hint":"@relation(fields: [companyId], references: [id])"},
+  {"kind":"field","model":"Company","field":"events","type":"Event","list":true,"label":"Company tem o espelho events Event[]","hint":"Vários eventos: uma lista, Event[]."}
+]'>
+<textarea aria-label="Editor dos models Company e Event">// use prisma-8
+
+model Company {
+  id   Int    @id @default(autoincrement())
+  name String
+}
+
+model Event {
+  id   Int    @id @default(autoincrement())
+  name String
+}</textarea>
+</div>
+<p class="muted">Salve a sua versão em <code>exercises/0003-chave-estrangeira/um-para-muitos.prisma</code>.</p>
+
+<h2>Pratique: preveja e confira</h2>
+<p>Abra <code>exercises/0003-chave-estrangeira/previsoes.sql</code>. São 5 inserts em <code>Event</code> (versão 1-1), rodados em ordem, com <code>Company</code> já preenchida. Escreva a sua previsão abaixo de cada um e só depois confira no simulador da seção 4 (use <strong>Esvaziar tabela</strong> antes de começar). Lembre: compare cada insert com <em>todas</em> as linhas que já existem.</p>
+
+<h2>Recupere da memória</h2>
+<details>
+  <summary>Quais são as cinco regras do INSERT?</summary>
+  <p>(1) Coluna omitida com default recebe o default. (2) Sem default, recebe NULL. (3) NULL em coluna <code>NOT NULL</code>: erro <code>23502</code>. (4) Valor repetido em coluna única ou chave primária: <code>23505</code>. (5) Chave estrangeira que não existe na outra tabela: <code>23503</code>.</p>
+</details>
+<details>
+  <summary>O que transforma uma relação 1-N em 1-1?</summary>
+  <p>Um <code>@unique</code> na chave estrangeira. O espelho acompanha: <code>Event[]</code> vira <code>Event?</code>.</p>
+</details>
+<details>
+  <summary>Por que guardar <code>companyId</code> é melhor que guardar o nome da empresa?</summary>
+  <p>O banco confere se a empresa existe (nada de <code>'Acmee'</code>), o nome fica num lugar só e duas empresas com o mesmo nome continuam distintas, porque o <code>id</code> as identifica.</p>
+</details>
+
+<h2>No seu computador (opcional, uns 20 minutos)</h2>
+<p>Você vai mudar o contrato de um banco que já tem tabelas. Isso pede uma <strong>migration</strong>: um arquivo com o SQL que leva o banco da versão antiga para a nova.<sup class="cite"><a href="https://www.prisma.io/docs/orm/migrations/generating-a-migration">[Prisma]</a></sup> Tudo dentro de <code>exercises/playground/</code>.</p>
+
+<h3>1. Esvazie a tabela <code>Event</code></h3>
+<p>A coluna nova <code>companyId</code> é obrigatória. Se a tabela tiver eventos, o Prisma precisa inventar um valor provisório para eles, e nenhum valor inventado aponta para uma empresa real.<sup class="cite"><a href="https://www.prisma.io/docs/orm/migrations/generating-a-migration">[Prisma]</a></sup> Com a tabela vazia, o problema some. Eu já criei o script:</p>
+<pre>npx tsx limpar.ts</pre>
+
+<h3>2. Mude o contrato e gere a migration</h3>
+<p>Em <code>prisma/contract.prisma</code>, troque o <code>Event</code> pela versão da seção 3 e acrescente o model <code>Company</code>. <strong>Mantenha o <code>Book</code></strong>: a seção 3 não mostra o <code>Book</code>, mas ele continua no arquivo. O contrato descreve o banco inteiro, e um model que some do contrato vira um <code>DROP TABLE</code> na migration. Depois:</p>
+<pre>npx prisma contract emit
+npx prisma migration plan --name event-company
+npx prisma db migrate --advance-ref db</pre>
+<p class="muted"><code>migration plan</code> só <em>escreve</em> a migration numa pasta dentro de <code>migrations/app/</code>. Abra o arquivo e procure o SQL: a tabela <code>Company</code>, a coluna <code>companyId</code> e a chave estrangeira. <code>db migrate</code> é quem aplica no banco. Se o <code>plan</code> perguntar se <code>company</code> foi renomeado ou apagado, responda que foi <strong>apagado</strong>. Se aparecer qualquer outra pergunta ou erro, cole aqui.</p>
+
+<h3>3. Crie uma empresa e o evento dela</h3>
+<p>Substitua o corpo do <code>main()</code> no <code>index.ts</code>:</p>
+<pre><span class="k">async function</span> main() {
+  <span class="c">// Ordem importa: primeiro quem aponta (Event), depois o apontado (Company).</span>
+  <span class="k">await</span> db.orm.public.Event.where({}).deleteAll();
+  <span class="k">await</span> db.orm.public.Company.where({}).deleteAll();
+
+  <span class="k">const</span> acme = <span class="k">await</span> db.orm.public.Company.create({
+    name: "Acme", ceo: "Ana", state: "SP", cnpj: "12345678000199",
+  });
+
+  <span class="k">await</span> db.orm.public.Event.create({
+    name: "Tech Day",
+    date: <span class="k">new</span> Date("2026-12-05T19:00:00-03:00"),
+    theme: "Web",
+    minutes: 90,
+    companyId: acme.id,
+  });
+
+  <span class="c">// include: traz a empresa junto, num único SQL.</span>
+  <span class="k">const</span> events = <span class="k">await</span> db.orm.public.Event.include("company").all();
+  console.log(events);
+
+  <span class="k">await</span> db.close();
+}</pre>
+<pre>npx tsx index.ts</pre>
+<p>Cada evento volta com <code>companyId</code> (a coluna) e <code>company</code> (a linha inteira da empresa, porque você pediu com <code>include</code>).<sup class="cite"><a href="https://www.prisma.io/docs/orm/fundamentals/relations-and-joins">[Prisma]</a></sup></p>
+
+<h3>4. Os dois experimentos</h3>
+<ol>
+  <li><strong>Empresa fantasma.</strong> Troque <code>companyId: acme.id</code> por <code>companyId: 999</code>. Preveja o <code>sqlState</code> antes de rodar e anote no <code>previsoes.sql</code>.</li>
+  <li><strong>Ordem invertida.</strong> Volte o <code>acme.id</code>, rode uma vez (para existir um evento) e então inverta as duas linhas de <code>deleteAll()</code>. Rode e leia o erro: o banco não deixa apagar uma empresa que ainda tem evento apontando para ela.<sup class="cite"><a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK">[PG]</a></sup> O que fazer com os eventos quando uma empresa é apagada é escolha sua no contrato (<code>onDelete</code>). Esse é o assunto de uma próxima lição.</li>
+</ol>
+
+<div class="note">
+  <p><strong>Tutoriais antigos:</strong> a sintaxe do <code>@relation</code> é a mesma das versões 5 a 7. O que muda é o client. Onde o tutorial escreve <code>prisma.event.findMany({ include: { company: true } })</code>, no Prisma 8 você escreve <code>db.orm.public.Event.include("company").all()</code>.</p>
+</div>
+
+<div class="source">
+  <strong>Leitura principal</strong>
+  <a href="https://www.prisma.io/docs/orm/data-modeling/relational-databases">Prisma Docs: Relational databases modeling</a>, seções sobre 1-N e 1-1 (é curta e já usa a sintaxe do v8). Para a regra no banco, leia a seção <a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK">Foreign Keys</a> das docs do PostgreSQL.
+</div>
+
+<p class="ask">Ficou alguma dúvida, ou a migration deu erro? Cole a mensagem aqui no Claude Code e eu te ajudo. Migration é exatamente onde aparecem erros que valem a pena entender.</p>
+
+<p>Referências deste curso: <a href="../reference/glossario.html">Glossário</a> · <a href="../reference/contrato-prisma.html">Cola: sintaxe do contrato</a> · <a href="../reference/insert-e-restricoes.html">Cola: INSERT e restrições</a> · <a href="../reference/relacoes.html">Cola: relações</a></p>
+
+<nav class="lesson-nav">
+  <a href="0002-o-que-o-banco-faz-com-o-insert.html">← Lição 2: O que o banco faz com o INSERT</a>
+  <span class="muted">Próxima: o que acontece com os eventos quando a empresa é apagada (<code>onDelete</code>) →</span>
+</nav>
+
+</main>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/insert-sim.js"></script>
+<script src="../assets/model-checker.js"></script>
+</body>
+</html>

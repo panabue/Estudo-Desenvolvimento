@@ -16,6 +16,10 @@
   Setup do zero. Use para: a primeira prática local. Com `npx create-db` dá para criar um Postgres temporário sem cadastro.
 - [Docs: Set up Prisma ORM from scratch (prisma.io)](https://prisma.io/docs/prisma-orm/from-scratch)
   Setup manual com npm, `prisma.config.ts`, contrato, `contract emit`, `db init`, script com `db.orm` e primeira migration. Use para: o `exercises/playground/`.
+- [Docs: Relations and joins (prisma.io)](https://www.prisma.io/docs/orm/fundamentals/relations-and-joins)
+  `.include("rel")`, includes aninhados e filtrados, um SQL só. Use para: ler dados relacionados.
+- [Docs: Generating a migration (prisma.io)](https://www.prisma.io/docs/orm/migrations/generating-a-migration)
+  `migration plan`, `db migrate`, `--backfill`, valores provisórios para coluna obrigatória nova. Use para: as lições de migration.
 - [Docs: Writing data (prisma.io)](https://prisma.io/docs/orm/fundamentals/writing-data)
   `create`, `select`, erros (`error.sqlState`, `23505`). Use para: lições de escrita.
 - [Docs: PostgreSQL Default Values](https://www.postgresql.org/docs/current/ddl-default.html) e [Constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)

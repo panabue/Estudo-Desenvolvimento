@@ -159,3 +159,7 @@ dl.glossary dd .seen { font-size: .8rem; color: var(--muted); }
   a { color: inherit; }
   details { display: block; } details > * { display: block; }
 }
+
+/* INSERT simulator: parent tables (foreign keys) */
+.insert-sim .sim-parents { margin-bottom: .8rem; padding-bottom: .4rem; border-bottom: 1px dashed var(--rule); }
+.insert-sim .sim-parents table { margin-top: .8rem; }

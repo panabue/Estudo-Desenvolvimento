@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'70d932b31b3260aed0153a18c28e79772b3bcf00c2e15d6685b37a4e50d03b06'>;
+  StorageHashBase<'92040b643a0de0d7dedab8007fb7a741fae04a12a137b97b795ae42a5bcf004b'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -317,20 +317,32 @@ export namespace Models {
     title: FieldOutputTypes['public']['Book']['title'];
     readonly [RelationKeys]?: never;
   };
+  export type public_Company = {
+    ceo: FieldOutputTypes['public']['Company']['ceo'];
+    cnpj: FieldOutputTypes['public']['Company']['cnpj'];
+    cpf: FieldOutputTypes['public']['Company']['cpf'];
+    id: FieldOutputTypes['public']['Company']['id'];
+    name: FieldOutputTypes['public']['Company']['name'];
+    state: FieldOutputTypes['public']['Company']['state'];
+    event: public_Event | null;
+    readonly [RelationKeys]?: 'event';
+  };
   export type public_Event = {
-    company: FieldOutputTypes['public']['Event']['company'];
+    companyId: FieldOutputTypes['public']['Event']['companyId'];
     date: FieldOutputTypes['public']['Event']['date'];
     id: FieldOutputTypes['public']['Event']['id'];
     minutes: FieldOutputTypes['public']['Event']['minutes'];
     name: FieldOutputTypes['public']['Event']['name'];
     theme: FieldOutputTypes['public']['Event']['theme'];
-    readonly [RelationKeys]?: never;
+    company: public_Company;
+    readonly [RelationKeys]?: 'company';
   };
 }
 
 export declare const models: {
   public: {
     Book: Models.public_Book;
+    Company: Models.public_Company;
     Event: Models.public_Event;
   };
 };
@@ -404,11 +416,62 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
-            readonly Event: {
+            readonly Company: {
               columns: {
-                readonly company: {
+                readonly ceo: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly cnpj: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly cpf: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly state: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['cnpj'] },
+                { readonly columns: readonly ['cpf'] },
+              ];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly Event: {
+              columns: {
+                readonly companyId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
@@ -449,9 +512,22 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['company'] }];
+              uniques: readonly [{ readonly columns: readonly ['companyId'] }];
               indexes: readonly [];
-              foreignKeys: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Event';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Company';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
           };
         };
@@ -465,6 +541,7 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly Book: { readonly namespace: 'public' & NamespaceId; readonly model: 'Book' };
+    readonly Company: { readonly namespace: 'public' & NamespaceId; readonly model: 'Company' };
     readonly Event: { readonly namespace: 'public' & NamespaceId; readonly model: 'Event' };
   };
   readonly domain: {
@@ -520,11 +597,65 @@ type ContractBase = Omit<
               };
             };
           };
-          readonly Event: {
+          readonly Company: {
             readonly fields: {
-              readonly company: {
+              readonly ceo: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly cnpj: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly cpf: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly state: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly event: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Event';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Company';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly ceo: { readonly column: 'ceo' };
+                readonly cnpj: { readonly column: 'cnpj' };
+                readonly cpf: { readonly column: 'cpf' };
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+                readonly state: { readonly column: 'state' };
+              };
+            };
+          };
+          readonly Event: {
+            readonly fields: {
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly date: {
                 readonly nullable: false;
@@ -551,12 +682,25 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
             };
-            readonly relations: Record<string, never>;
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
             readonly storage: {
               readonly table: 'Event';
               readonly namespaceId: 'public';
               readonly fields: {
-                readonly company: { readonly column: 'company' };
+                readonly companyId: { readonly column: 'companyId' };
                 readonly date: { readonly column: 'date' };
                 readonly id: { readonly column: 'id' };
                 readonly minutes: { readonly column: 'minutes' };

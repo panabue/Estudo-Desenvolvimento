@@ -9,6 +9,8 @@
 //   - serial ids are taken from the sequence BEFORE constraints are checked,
 //     so a failed insert "burns" an id (sequences are never rolled back)
 //   - typing NULL in a field sends an explicit NULL
+//   - foreign key: a non-NULL value must exist in the parent table -> error 23503
+//     (checked after NOT NULL and UNIQUE, like PostgreSQL; NULL foreign keys are not checked)
 //
 // Markup:
 // <div class="insert-sim" data-config='{
@@ -22,7 +24,10 @@
 //   ]
 // }'></div>
 // Column flags: pk, serial, nullable, unique, default ("now()" or a literal), sample (prefilled value),
-// send (false = checkbox starts unchecked; serial columns start unchecked automatically).
+// send (false = checkbox starts unchecked; serial columns start unchecked automatically),
+// fk ({"table":"Company","column":"id"}: foreign key into a read-only parent table).
+// Parent tables live in "parents": {"Company": {"columns":["id","name"], "rows":[[1,"Acme"],[2,"Beta"]]}}
+// and are shown above the form.
 (function () {
   const quoteIdent = (s) => (/^[a-z_][a-z0-9_]*$/.test(s) ? s : `"${s}"`);
   const sqlIdent = (s) => `"${s}"`;
@@ -71,6 +76,25 @@
     let rows = [];
     let seq = 0;
 
+    // Read-only parent tables (targets of foreign keys)
+    const parents = cfg.parents || {};
+    const parentBox = el("div", "sim-parents");
+    Object.entries(parents).forEach(([name, p]) => {
+      const wrap = el("div", "table-wrap");
+      const t = document.createElement("table");
+      t.className = "sim-rows";
+      const hr = document.createElement("tr");
+      p.columns.forEach((c) => hr.append(el("th", null, c)));
+      t.append(hr);
+      p.rows.forEach((r) => {
+        const tr = document.createElement("tr");
+        r.forEach((v) => tr.append(el("td", null, String(v))));
+        t.append(tr);
+      });
+      wrap.append(el("p", "label", `Tabela "${name}" (já existe) · ${p.rows.length} linha(s)`), t);
+      parentBox.append(wrap);
+    });
+
     // Column picker
     const form = el("div", "sim-form");
     const inputs = cols.map((col) => {
@@ -83,6 +107,7 @@
       if (col.pk) meta.push("PRIMARY KEY");
       else if (!col.nullable) meta.push("NOT NULL");
       if (col.unique) meta.push("UNIQUE");
+      if (col.fk) meta.push(`REFERENCES ${col.fk.table}(${col.fk.column})`);
       if (col.serial) meta.push("DEFAULT nextval");
       else if (col.default !== undefined) meta.push(`DEFAULT ${col.default}`);
       const info = el("span", "sim-meta", meta.join(" · "));
@@ -186,6 +211,19 @@
             `Key (${quoteIdent(c.name)})=(${key}) already exists.`
           );
       }
+      // 5. FOREIGN KEY (NULL is not checked).
+      for (const c of cols) {
+        if (!c.fk || row[c.name] === null) continue;
+        const p = parents[c.fk.table];
+        const idx = p.columns.indexOf(c.fk.column);
+        const key = fmt(row[c.name], c.type);
+        if (!p.rows.some((r) => String(r[idx]) === key))
+          return fail(
+            `insert or update on table "${cfg.table}" violates foreign key constraint "${cfg.table}_${c.name}_fkey"`,
+            "23503",
+            `Key (${quoteIdent(c.name)})=(${key}) is not present in table "${c.fk.table}".`
+          );
+      }
       row.__new = true;
       rows.push(row);
       msg.className = "sim-msg ok";
@@ -201,6 +239,7 @@
       render();
     });
 
+    if (Object.keys(parents).length) box.append(parentBox);
     box.append(form, actions, sqlOut, msg, tableWrap);
     render();
   });

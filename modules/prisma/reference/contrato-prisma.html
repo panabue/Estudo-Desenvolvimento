@@ -37,6 +37,7 @@
   <tr><td><code>@default("member")</code>, <code>@default(true)</code></td><td>Padrão literal preenchido pelo banco</td></tr>
   <tr><td><code>@onCreate(uuid())</code></td><td>O <em>app</em> (Prisma) gera o valor ao criar. Também aceita <code>uuid(7)</code>, <code>cuid(2)</code>, <code>ulid()</code>, <code>nanoid()</code> e <code>now()</code></td></tr>
   <tr><td><code>temporal.CreatedAt</code> / <code>temporal.UpdatedAt</code></td><td>Tipos prontos para data de criação e de atualização</td></tr>
+  <tr><td><code>@relation(fields: [aId], references: [id])</code></td><td>Liga a chave estrangeira <code>aId</code> ao <code>id</code> do outro model. Ver <a href="relacoes.html">Relações</a></td></tr>
   <tr><td><code>@map("col")</code> / <code>@@map("tabela")</code></td><td>Renomeia a coluna / a tabela no banco</td></tr>
 </table>
 </div>

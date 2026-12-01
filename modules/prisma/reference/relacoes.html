@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relações</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Prisma + PostgreSQL · Referência · Prisma ORM 8</p>
+<h1>Relações</h1>
+<p class="lede">Como ligar dois models. Fontes: <a href="https://www.prisma.io/docs/orm/data-modeling/relational-databases">Prisma: Relational databases modeling</a> e <a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK">PostgreSQL: Foreign Keys</a>.</p>
+
+<h2>Anatomia</h2>
+<pre><span class="k">model</span> Event {
+  companyId Int     <span class="a">@unique</span>                                  <span class="c">← chave estrangeira (vira coluna)</span>
+  company   Company <span class="a">@relation(fields: [companyId], references: [id])</span>  <span class="c">← campo de ligação</span>
+}
+<span class="k">model</span> Company {
+  id    Int    <span class="a">@id @default(autoincrement())</span>
+  event Event?                                               <span class="c">← campo espelho (opcional)</span>
+}</pre>
+<p class="muted">Só a chave estrangeira vira coluna. Ligação e espelho existem para o Prisma.</p>
+
+<h2>Qual relação?</h2>
+<div class="table-wrap">
+<table>
+  <tr><th>Regra</th><th>Chave estrangeira (lado dependente)</th><th>Espelho (outro lado)</th></tr>
+  <tr><td>1-N: uma empresa, vários eventos</td><td><code>companyId Int</code></td><td><code>events Event[]</code></td></tr>
+  <tr><td>1-1: uma empresa, no máximo 1 evento</td><td><code>companyId Int @unique</code></td><td><code>event Event?</code></td></tr>
+  <tr><td>Evento pode não ter empresa</td><td><code>companyId Int?</code> e <code>company Company?</code> (os dois com <code>?</code>)</td><td>igual</td></tr>
+  <tr><td>N-N: vários para vários</td><td colspan="2">Só com um model de junção explícito, com <code>@@id([aId, bId])</code></td></tr>
+</table>
+</div>
+<p class="muted">A chave estrangeira fica sempre do lado "N" (no 1-1, do lado que depende do outro). Duas relações entre os mesmos models precisam de nome: <code>@relation("Nome", ...)</code>.</p>
+
+<h2>No banco</h2>
+<ul>
+  <li>O valor da chave estrangeira precisa existir na outra tabela, senão: erro <code>23503</code>. <a href="https://www.postgresql.org/docs/current/errcodes-appendix.html">[PG]</a></li>
+  <li>Chave estrangeira NULL não é conferida.</li>
+  <li>Apagar uma linha que ainda é apontada falha, a não ser que o contrato diga o contrário com <code>onDelete</code> (<code>Cascade</code>, <code>SetNull</code>, <code>Restrict</code>…).</li>
+</ul>
+
+<h2>No client</h2>
+<pre><span class="k">await</span> db.orm.public.Event.create({ name: "Tech Day", <span class="c">/* ... */</span> companyId: acme.id });
+<span class="k">await</span> db.orm.public.Event.include("company").all();          <span class="c">// evento + empresa</span>
+<span class="k">await</span> db.orm.public.Company.include("event").all();          <span class="c">// pelo espelho</span>
+<span class="k">await</span> db.orm.public.Event.where({ companyId: acme.id }).first();</pre>
+<p class="muted">Fonte: <a href="https://www.prisma.io/docs/orm/fundamentals/relations-and-joins">Prisma: Relations and joins</a>. No v7: <code>prisma.event.findMany({ include: { company: true } })</code>.</p>
+
+<h2>Mudou o contrato? Migration</h2>
+<pre>npx prisma contract emit
+npx prisma migration plan --name nome-da-mudanca   <span class="c"># escreve o SQL em migrations/app/</span>
+npx prisma db migrate --advance-ref db             <span class="c"># aplica no banco</span></pre>
+<p class="muted">Coluna obrigatória nova numa tabela com linhas: o Prisma põe um valor provisório nelas. Numa chave estrangeira isso quebra, então esvazie a tabela ou use <code>--backfill</code>. <a href="https://www.prisma.io/docs/orm/migrations/generating-a-migration">[Prisma]</a></p>
+</main>
+</body>
+</html>

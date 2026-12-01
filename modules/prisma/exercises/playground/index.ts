@@ -10,34 +10,28 @@ const db = postgres({
 });
 
 async function main() {
-  // Começa com a tabela vazia para você poder rodar várias vezes.
+  // Ordem importa: primeiro quem aponta (Event), depois o apontado (Company).
   await db.orm.public.Event.where({}).deleteAll();
+  await db.orm.public.Company.where({}).deleteAll();
 
-  const event = await db.orm.public.Event.create({
+  const acme = await db.orm.public.Company.create({
+    name: "Acme",
+    ceo: "Ana",
+    state: "SP",
+    cnpj: "12345678000199",
+  });
+
+  await db.orm.public.Event.create({
     name: "Tech Day",
     date: new Date("2026-12-05T19:00:00-03:00"),
     theme: "Web",
     minutes: 90,
-    company: "Acme",
+    companyId: acme.id,
   });
-  console.log("Criado:", event);
 
-  try {
-    const event2 = await db.orm.public.Event.create({
-      name: "Dev day",
-      date: new Date("2026-12-05T19:00:00-03:00"),
-      theme: "Web",
-      minutes: 90,
-      company: "Acme",
-    });
-    console.log("Criado:", event2);
-  } catch (error) {
-    if ((error as { sqlState?: string }).sqlState === "23505") {
-      console.log("Essa empresa já tem um evento.");
-    } else {
-      throw error;
-    }
-  }
+  // include: traz a empresa junto, num único SQL.
+  const events = await db.orm.public.Event.include("company").all();
+  console.log(events);
 
   await db.close();
 }

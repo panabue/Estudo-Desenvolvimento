@@ -1,0 +1,17 @@
+// use prisma-8
+
+// Lição 3: a regra mudou. Uma empresa pode realizar VÁRIOS eventos (1-N).
+// Escreva de memória os campos da relação nos dois models.
+
+model Company {
+  id   Int    @id @default(autoincrement())
+  name String
+  events Event[]
+}
+
+model Event {
+  id   Int    @id @default(autoincrement())
+  name String
+  companyId Int 
+  company Company @relation(fields:[companyId], references:[id])
+}

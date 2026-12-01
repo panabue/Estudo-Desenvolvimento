@@ -29,6 +29,7 @@
   <tr><th>SQLSTATE</th><th>Mensagem</th><th>Causa</th></tr>
   <tr><td><code>23502</code></td><td><code>null value in column "x" … violates not-null constraint</code></td><td>NULL (enviado ou por falta de default) em campo sem <code>?</code></td></tr>
   <tr><td><code>23505</code></td><td><code>duplicate key value violates unique constraint "T_x_key"</code></td><td>Valor repetido em <code>@unique</code> ou <code>@id</code></td></tr>
+  <tr><td><code>23503</code></td><td><code>insert or update on table "T" violates foreign key constraint …</code></td><td>Chave estrangeira aponta para um id que não existe na outra tabela</td></tr>
   <tr><td><code>22P02</code></td><td><code>invalid input syntax for type integer</code></td><td>Valor que não converte para o tipo da coluna</td></tr>
 </table>
 </div>
